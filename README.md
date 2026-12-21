@@ -1,23 +1,94 @@
-# Lightweight Edge Multimodal LLM Framework for Low-Altitude UAV Threat Assessment
+# 🛸 无人机威胁评估与风险决策系统 (UAV Threat Assessment Platform)
 
-This is the main code repository for the paper **"Lightweight Edge Multimodal LLM Framework for Low-Altitude UAV Threat Assessment"**.
+基于 **规则-推理双层决策框架** 的无人机多目标检测跟踪与智能威胁评估图形化平台。第一层硬规则引擎快速识别明确高危威胁，第二层 Ollama 多模态大语言模型（VLM/LLM）对复杂与模糊场景进行深度研判，输出威胁等级、反制策略建议与结构化场景描述。系统集成 **TG-FVTC / FA-TG-FVTC 视觉 Token 压缩** 技术，可在消费级显卡（如 8G 显存）约束下实现高效本地多模态推理。
 
-> **Code Release Notice:** Currently, only the main folder directory structure is uploaded. The full source code will be released after the paper is accepted.
->
-> **代码发布说明：** 当前仅上传项目主要文件夹目录结构，具体代码将在论文录用后给出。
+---
 
-## Project Directory Structure
+## ✨ 核心特性
 
-```text
-edge-uav-threat-assessment/
-├── modules/        # Core functional modules
-├── prompts/        # Prompt templates
-├── data/           # Input data and restricted-zone files
-├── output/         # Evaluation outputs
-└── README.md       # Repository overview
+- **四合一图形界面 (Gradio Web UI)**：涵盖「📹 检测与跟踪」、「🗺 场景分析」、「🎯 威胁评估」、「📊 结果回放」完整闭环流程。
+- **3 层防 ID 切换多目标跟踪**：结合 GMC 全局相机运动补偿、延迟确认机制 (`PendingTarget`)、多帧 AKAZE 特征点匹配与 ResNet18 ReID 外观特征。
+- **规则 + 多模态 LLM 联合安全决策（Tiers 0–5）**：
+  - **第一层（确定性规则引擎）**：空域预门控 `R0`（零目标直接判「无」）+ 5 条硬规则（`R1` 侵入禁飞区、`R2` 高速逼近敏感区、`R3` 异常机动、`R4` 敏感区徘徊、`R5` 侦察航迹）毫秒级响应；
+  - **第二层（叙事归因单次 KV-Shared 解码）**：Ollama 本地多模态大模型单次调用先产出视觉—轨迹叙事描述再生成结构化威胁裁决；
+  - **代码级联合安全仲裁**：实施双边非对称边界（在轨保底 `L_low=低` + 规则上界 `L_max`）、威胁等级—反制动作联合偏序约束 `(L_i*, a_i*) ⪯ (L_max, a_{r*})` 与置信度门控/故障容错降级链（Tiers 0–5，覆盖低置信度、JSON 解析失败与超时/离线降级，全程 `decision_tier`/`decision_source` 可审计）。
+- **TG-FVTC & FA-TG-FVTC 视觉 Token 压缩**：支持快速 / 均衡 / 精确 / 原图直入四档精度与 Overview+ROI 单图融合 (`Montage`)，大幅降低多模态推理视觉 Token 消耗。
+- **智能场景识别与交互式区域标定**：支持大模型自动识别画面背景设施（`L1`–`L4` 风险分级）并一键生成限制区，同时支持在画面上直接点击取点或输入坐标手动管理限制区。
+- **插件化开放架构**：YOLO 权重模型 (`.pt`)、测试数据集视频、自定义提示词 (`.txt`) 均可由用户按需自行添加与替换。
+
+---
+
+## 🚀 快速开始
+
+### 1. 安装依赖
+
+要求 **Python 3.10+**。在项目根目录下执行：
+
+```bash
+pip install -r requirements.txt
 ```
 
-## Release Plan
+### 2. 准备自定义资源（按需添加）
 
-- [x] Initialize repository and main directory structure
-- [ ] Release complete source code and reproduction instructions upon paper acceptance
+本仓库为纯净平台版本，不包含数据集视频、YOLO 权重文件及自定义提示词文件，请按以下方式自行添加：
+
+1. **YOLO 检测模型 (`.pt`)**：
+   - 将训练好的无人机检测 YOLO 模型放入 `modules/best.pt`（或放在项目任意位置，启动后在「📹 检测与跟踪」页下拉框中选择/输入 `.pt` 路径）。
+2. **多模态大模型 (Ollama，可选)**：
+   - 安装并启动 [Ollama](https://ollama.com/)（默认地址 `http://localhost:11434`），拉取任意多模态视觉模型，例如：
+     ```bash
+     ollama pull gemma3:4b
+     # 或 qwen2.5vl:3b / qwen2.5vl:7b / minicpm-v4.6:1b 等
+     ```
+   - 若未安装或未启动 Ollama，系统仍可正常使用检测跟踪、手动标定限制区与第一层规则引擎威胁评估功能。
+3. **自定义提示词 (`prompts/*.txt`，可选)**：
+   - 系统已内置标准默认提示词模板，开箱即用；
+   - 如需自定义提示词，请参考 [`prompts/README.md`](prompts/README.md) 在 `prompts/` 目录下放置对应 `.txt` 文件，运行时自动热加载。
+4. **测试视频**：
+   - 启动界面后直接在「📹 检测与跟踪」标签页上传 `.mp4` 视频即可。
+
+### 3. 启动系统
+
+- **Windows 一键启动**：双击运行 [`run.bat`](run.bat)
+- **命令行启动**：
+  ```bash
+  python app.py
+  ```
+启动后在浏览器访问：`http://127.0.0.1:7860`
+
+---
+
+## 📂 项目目录结构
+
+```text
+├── app.py                      # Gradio Web 图形界面总启动入口
+├── config.py                   # 全局参数配置（路径、阈值、LLM模型列表、压缩参数、反制手段库）
+├── run.bat                     # Windows 一键启动脚本（自动检测虚拟环境/Conda/系统Python）
+├── requirements.txt            # Python 依赖包列表
+├── README.md                   # 项目说明文档
+├── modules/                    # 核心功能模块
+│   ├── __init__.py
+│   ├── tracker.py              # 多目标跟踪器 (YOLO + ResNet18 ReID + AKAZE + GMC，支持模型懒加载)
+│   ├── data_parser.py          # 轨迹数据 (track.txt) 解析器
+│   ├── zone_manager.py         # 空域限制区管理器 (Shapely 多边形空间计算)
+│   ├── feature_extractor.py    # 无人机运动与空间行为特征提取
+│   ├── rule_engine.py          # 第一层决策：5 条硬规则引擎 (R1-R5)
+│   ├── llm_reasoner.py         # 第二层决策：Ollama 多模态推理器
+│   ├── threat_evaluator.py     # 双层决策编排器（双边边界 + 联合偏序 RoE 约束 + Tiers 0–5 降级链）
+│   ├── token_compressor.py     # TG-FVTC & FA-TG-FVTC 视觉 Token 压缩与 Montage 融合
+│   └── visualizer.py           # 高清中文图像标注与统计图表绘制
+├── prompts/                    # 用户自定义提示词目录（详见 prompts/README.md）
+├── data/                       # 用户视频与限制区持久化目录（详见 data/README.md）
+└── output/                     # 结果输出目录
+```
+
+---
+
+## 🖥️ 图形界面使用流程
+
+1. **📹 检测与跟踪**：选择或确认 YOLO `.pt` 权重路径 → 上传无人机视频 → 调整置信度阈值 → 点击「▶ 开始检测与跟踪」，查看检测预览与 `track.txt` 轨迹输出。
+2. **🗺 场景分析**：
+   - **智能识别**：选择识别精度（快速 / 均衡 / 精确 / 原图直入）与 Ollama 视觉模型 → 点击「🔍 分析场景」 → 在下方表格中可修改各物体的风险等级（`L1`–`L4`） → 点击「✅ 生成区域」自动转化为限制区并在画面上叠加显示；
+   - **手动管理**：展开底部「🛠 手动管理限制区」，可直接在场景画面上点击拾取多边形顶点或输入坐标添加/删除限制区。
+3. **🎯 威胁评估**：勾选「启用LLM推理」 → 点击「🔍 执行威胁评估」，查看威胁等级分布报告图、详细推理过程、目标轨迹图及结构化场景自然语言描述（无无人机视频将自动输出「无」风险等级的视频级评估结果）。
+4. **📊 结果回放**：拖动采样帧滑块，实时查看叠加限制区与目标威胁等级颜色标注（红=高、橙=中、绿=低）的视频关键帧。
