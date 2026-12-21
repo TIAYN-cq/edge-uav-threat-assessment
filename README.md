@@ -1,94 +1,89 @@
-# 🛸 无人机威胁评估与风险决策系统 (UAV Threat Assessment Platform)
+# 🛸 UAV Threat Assessment Platform
 
-基于 **规则-推理双层决策框架** 的无人机多目标检测跟踪与智能威胁评估图形化平台。第一层硬规则引擎快速识别明确高危威胁，第二层 Ollama 多模态大语言模型（VLM/LLM）对复杂与模糊场景进行深度研判，输出威胁等级、反制策略建议与结构化场景描述。系统集成 **TG-FVTC / FA-TG-FVTC 视觉 Token 压缩** 技术，可在消费级显卡（如 8G 显存）约束下实现高效本地多模态推理。
+> **Notice:** This is the main code repository for the paper **"Lightweight Edge Multimodal LLM Framework for Low-Altitude UAV Threat Assessment"**. The full source code will be released after the paper is accepted.
 
----
+A graphical platform for multi-target UAV detection, tracking, and intelligent threat assessment built on a **two-layer rule-and-reasoning decision framework**. The first layer uses a deterministic hard-rule engine to rapidly identify clear high-risk threats, while the second layer leverages an Ollama multimodal large language model (VLM/LLM) to perform deep reasoning on complex and ambiguous scenarios, outputting threat levels, countermeasure recommendations, and structured scene descriptions. The system integrates **TG-FVTC / FA-TG-FVTC visual token compression** to enable efficient local multimodal inference under consumer-grade GPU constraints (e.g., 8 GB VRAM).
 
-## ✨ 核心特性
+## ✨ Key Features
 
-- **四合一图形界面 (Gradio Web UI)**：涵盖「📹 检测与跟踪」、「🗺 场景分析」、「🎯 威胁评估」、「📊 结果回放」完整闭环流程。
-- **3 层防 ID 切换多目标跟踪**：结合 GMC 全局相机运动补偿、延迟确认机制 (`PendingTarget`)、多帧 AKAZE 特征点匹配与 ResNet18 ReID 外观特征。
-- **规则 + 多模态 LLM 联合安全决策（Tiers 0–5）**：
-  - **第一层（确定性规则引擎）**：空域预门控 `R0`（零目标直接判「无」）+ 5 条硬规则（`R1` 侵入禁飞区、`R2` 高速逼近敏感区、`R3` 异常机动、`R4` 敏感区徘徊、`R5` 侦察航迹）毫秒级响应；
-  - **第二层（叙事归因单次 KV-Shared 解码）**：Ollama 本地多模态大模型单次调用先产出视觉—轨迹叙事描述再生成结构化威胁裁决；
-  - **代码级联合安全仲裁**：实施双边非对称边界（在轨保底 `L_low=低` + 规则上界 `L_max`）、威胁等级—反制动作联合偏序约束 `(L_i*, a_i*) ⪯ (L_max, a_{r*})` 与置信度门控/故障容错降级链（Tiers 0–5，覆盖低置信度、JSON 解析失败与超时/离线降级，全程 `decision_tier`/`decision_source` 可审计）。
-- **TG-FVTC & FA-TG-FVTC 视觉 Token 压缩**：支持快速 / 均衡 / 精确 / 原图直入四档精度与 Overview+ROI 单图融合 (`Montage`)，大幅降低多模态推理视觉 Token 消耗。
-- **智能场景识别与交互式区域标定**：支持大模型自动识别画面背景设施（`L1`–`L4` 风险分级）并一键生成限制区，同时支持在画面上直接点击取点或输入坐标手动管理限制区。
-- **插件化开放架构**：YOLO 权重模型 (`.pt`)、测试数据集视频、自定义提示词 (`.txt`) 均可由用户按需自行添加与替换。
+- **All-in-One Graphical Interface (Gradio Web UI):** Covers the complete closed-loop workflow across four tabs: **📹 Detection & Tracking**, **🗺 Scene Analysis**, **🎯 Threat Assessment**, and **📊 Results Playback**.
+- **3-Layer Anti-ID-Switch Multi-Object Tracking:** Combines Global Motion Compensation (GMC), delayed confirmation (`PendingTarget`), multi-frame AKAZE keypoint matching, and ResNet18 ReID appearance features.
+- **Joint Rule + Multimodal LLM Safety Decision-Making (Tiers 0–5):**
+  - **Layer 1 (Deterministic Rule Engine):** Airspace pre-gating `R0` (outputs "None" when zero targets are present) plus 5 hard rules (`R1` No-Fly Zone intrusion, `R2` high-speed approach to sensitive zones, `R3` anomalous maneuvering, `R4` loitering in sensitive zones, `R5` reconnaissance trajectory) with millisecond-level response.
+  - **Layer 2 (Single KV-Shared Narrative-Attribution Decoding):** A single local Ollama MLLM call first produces a visual–trajectory narrative description and then generates a structured threat verdict.
+  - **Code-Level Joint Safety Arbitration:** Enforces bilateral asymmetric bounds (in-track floor `L_low = Low` + rule-based ceiling `L_max`), a joint threat-level–countermeasure partial-order constraint `(L_i*, a_i*) ⪯ (L_max, a_{r*})`, and a confidence-gated / fault-tolerant fallback chain (Tiers 0–5, covering low confidence, JSON parsing failures, and timeout/offline degradation, with fully auditable `decision_tier` and `decision_source`).
+- **TG-FVTC & FA-TG-FVTC Visual Token Compression:** Supports four precision presets (Fast / Balanced / Accurate / Raw Image) and Overview+ROI single-image fusion (`Montage`), substantially reducing visual token consumption for multimodal inference.
+- **Intelligent Scene Recognition & Interactive Zone Calibration:** Supports automatic LLM recognition of background facilities (`L1`–`L4` risk grading) with one-click restricted-zone generation, as well as manual zone management by clicking points directly on the scene image or entering coordinates.
+- **Modular Plugin-Friendly Architecture:** YOLO weight files (`.pt`), test dataset videos, and custom prompts (`.txt`) can be added or replaced on demand.
 
----
+## 🚀 Quick Start
 
-## 🚀 快速开始
+### 1. Install Dependencies
 
-### 1. 安装依赖
-
-要求 **Python 3.10+**。在项目根目录下执行：
+Requires **Python 3.10+**. Run the following command in the project root directory:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 2. 准备自定义资源（按需添加）
+### 2. Prepare Custom Resources (Optional / On Demand)
 
-本仓库为纯净平台版本，不包含数据集视频、YOLO 权重文件及自定义提示词文件，请按以下方式自行添加：
+This repository is a clean platform release and does not include dataset videos, YOLO weights, or custom prompt files. Add them as follows:
 
-1. **YOLO 检测模型 (`.pt`)**：
-   - 将训练好的无人机检测 YOLO 模型放入 `modules/best.pt`（或放在项目任意位置，启动后在「📹 检测与跟踪」页下拉框中选择/输入 `.pt` 路径）。
-2. **多模态大模型 (Ollama，可选)**：
-   - 安装并启动 [Ollama](https://ollama.com/)（默认地址 `http://localhost:11434`），拉取任意多模态视觉模型，例如：
+1. **YOLO Detection Model (`.pt`):**
+   - Place a trained UAV detection YOLO model at `modules/best.pt` (or anywhere in the project, then select or enter the `.pt` path in the **📹 Detection & Tracking** tab after launching).
+2. **Multimodal LLM (Ollama, Optional):**
+   - Install and start [Ollama](https://ollama.com/) (default address `http://localhost:11434`), then pull any multimodal vision model, for example:
      ```bash
      ollama pull gemma3:4b
-     # 或 qwen2.5vl:3b / qwen2.5vl:7b / minicpm-v4.6:1b 等
+     # or qwen2.5vl:3b / qwen2.5vl:7b / minicpm-v4.6:1b, etc.
      ```
-   - 若未安装或未启动 Ollama，系统仍可正常使用检测跟踪、手动标定限制区与第一层规则引擎威胁评估功能。
-3. **自定义提示词 (`prompts/*.txt`，可选)**：
-   - 系统已内置标准默认提示词模板，开箱即用；
-   - 如需自定义提示词，请参考 [`prompts/README.md`](prompts/README.md) 在 `prompts/` 目录下放置对应 `.txt` 文件，运行时自动热加载。
-4. **测试视频**：
-   - 启动界面后直接在「📹 检测与跟踪」标签页上传 `.mp4` 视频即可。
+   - If Ollama is not installed or running, the system still supports detection and tracking, manual restricted-zone calibration, and Layer 1 rule-engine threat assessment.
+3. **Custom Prompts (`prompts/*.txt`, Optional):**
+   - Standard default prompt templates are built in and work out of the box.
+   - To customize prompts, refer to `prompts/README.md` and place the corresponding `.txt` files in `prompts/` for automatic hot-reloading at runtime.
+4. **Test Videos:**
+   - Upload `.mp4` videos directly in the **📹 Detection & Tracking** tab after launching the UI.
 
-### 3. 启动系统
+### 3. Launch the System
 
-- **Windows 一键启动**：双击运行 [`run.bat`](run.bat)
-- **命令行启动**：
+- **Windows One-Click Launch:** Double-click `run.bat`
+- **Command Line Launch:**
   ```bash
   python app.py
   ```
-启动后在浏览器访问：`http://127.0.0.1:7860`
 
----
+After launching, open `http://127.0.0.1:7860` in your browser.
 
-## 📂 项目目录结构
+## 📂 Project Directory Structure
 
 ```text
-├── app.py                      # Gradio Web 图形界面总启动入口
-├── config.py                   # 全局参数配置（路径、阈值、LLM模型列表、压缩参数、反制手段库）
-├── run.bat                     # Windows 一键启动脚本（自动检测虚拟环境/Conda/系统Python）
-├── requirements.txt            # Python 依赖包列表
-├── README.md                   # 项目说明文档
-├── modules/                    # 核心功能模块
+├── app.py                      # Main Gradio Web UI entry point
+├── config.py                   # Global configuration (paths, thresholds, LLM model list, compression settings, countermeasure library)
+├── run.bat                     # Windows one-click launch script (auto-detects venv / Conda / system Python)
+├── requirements.txt            # Python dependency list
+├── README.md                   # Project documentation
+├── modules/                    # Core functional modules
 │   ├── __init__.py
-│   ├── tracker.py              # 多目标跟踪器 (YOLO + ResNet18 ReID + AKAZE + GMC，支持模型懒加载)
-│   ├── data_parser.py          # 轨迹数据 (track.txt) 解析器
-│   ├── zone_manager.py         # 空域限制区管理器 (Shapely 多边形空间计算)
-│   ├── feature_extractor.py    # 无人机运动与空间行为特征提取
-│   ├── rule_engine.py          # 第一层决策：5 条硬规则引擎 (R1-R5)
-│   ├── llm_reasoner.py         # 第二层决策：Ollama 多模态推理器
-│   ├── threat_evaluator.py     # 双层决策编排器（双边边界 + 联合偏序 RoE 约束 + Tiers 0–5 降级链）
-│   ├── token_compressor.py     # TG-FVTC & FA-TG-FVTC 视觉 Token 压缩与 Montage 融合
-│   └── visualizer.py           # 高清中文图像标注与统计图表绘制
-├── prompts/                    # 用户自定义提示词目录（详见 prompts/README.md）
-├── data/                       # 用户视频与限制区持久化目录（详见 data/README.md）
-└── output/                     # 结果输出目录
+│   ├── tracker.py              # Multi-object tracker (YOLO + ResNet18 ReID + AKAZE + GMC, with lazy model loading)
+│   ├── data_parser.py          # Trajectory data (track.txt) parser
+│   ├── zone_manager.py         # Airspace restricted-zone manager (Shapely polygon spatial calculations)
+│   ├── feature_extractor.py    # UAV motion and spatial behavior feature extraction
+│   ├── rule_engine.py          # Layer 1 decision-making: 5 hard-rule engine (R1–R5)
+│   ├── llm_reasoner.py         # Layer 2 decision-making: Ollama multimodal reasoner
+│   ├── threat_evaluator.py     # Two-layer decision orchestrator (bilateral bounds + joint partial-order RoE constraint + Tiers 0–5 fallback chain)
+│   ├── token_compressor.py     # TG-FVTC & FA-TG-FVTC visual token compression and Montage fusion
+│   └── visualizer.py           # High-resolution image annotation and statistical chart rendering
+├── prompts/                    # Custom prompt templates directory
+├── data/                       # User videos and persistent restricted-zone directory
+└── output/                     # Evaluation output directory
 ```
 
----
+## 🖥️ Graphical Interface Workflow
 
-## 🖥️ 图形界面使用流程
-
-1. **📹 检测与跟踪**：选择或确认 YOLO `.pt` 权重路径 → 上传无人机视频 → 调整置信度阈值 → 点击「▶ 开始检测与跟踪」，查看检测预览与 `track.txt` 轨迹输出。
-2. **🗺 场景分析**：
-   - **智能识别**：选择识别精度（快速 / 均衡 / 精确 / 原图直入）与 Ollama 视觉模型 → 点击「🔍 分析场景」 → 在下方表格中可修改各物体的风险等级（`L1`–`L4`） → 点击「✅ 生成区域」自动转化为限制区并在画面上叠加显示；
-   - **手动管理**：展开底部「🛠 手动管理限制区」，可直接在场景画面上点击拾取多边形顶点或输入坐标添加/删除限制区。
-3. **🎯 威胁评估**：勾选「启用LLM推理」 → 点击「🔍 执行威胁评估」，查看威胁等级分布报告图、详细推理过程、目标轨迹图及结构化场景自然语言描述（无无人机视频将自动输出「无」风险等级的视频级评估结果）。
-4. **📊 结果回放**：拖动采样帧滑块，实时查看叠加限制区与目标威胁等级颜色标注（红=高、橙=中、绿=低）的视频关键帧。
+1. **📹 Detection & Tracking:** Select or confirm the YOLO `.pt` weight path → upload a UAV video → adjust the confidence threshold → click **▶ Start Detection & Tracking** to view detection previews and `track.txt` trajectory outputs.
+2. **🗺 Scene Analysis:**
+   - **Intelligent Recognition:** Select recognition precision (Fast / Balanced / Accurate / Raw Image) and an Ollama vision model → click **🔍 Analyze Scene** → adjust each object's risk level (`L1`–`L4`) in the table below → click **✅ Generate Zones** to convert them into restricted zones and overlay them on the image.
+   - **Manual Management:** Expand **🛠 Manually Manage Restricted Zones** at the bottom to pick polygon vertices by clicking directly on the scene image or enter coordinates to add/delete zones.
+3. **🎯 Threat Assessment:** Check **Enable LLM Reasoning** → click **🔍 Run Threat Assessment** to inspect the threat-level distribution chart, detailed reasoning process, target trajectory plots, and structured natural-language scene description (videos with no UAVs automatically output a video-level "None" risk result).
+4. **📊 Results Playback:** Drag the sampled-frame slider to inspect video keyframes overlaid with restricted zones and color-coded target threat levels (red = High, orange = Medium, green = Low).
