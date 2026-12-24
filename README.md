@@ -131,17 +131,20 @@ Configure the following environment variables according to your hardware setup:
 1. **Start the Ollama Service:**
    - **Windows:** Launch Ollama from the Start menu (the tray icon confirms it is running), or run `ollama serve` in a terminal.
    - **Linux:** Run `sudo systemctl start ollama` (or `ollama serve` in the foreground).
-2. **Pull a Multimodal Vision Model** (all models below are pre-registered in `AVAILABLE_MODELS` inside `config.py`):
+2. **Pull a Multimodal Vision Model** (both example models below are pre-registered in `AVAILABLE_MODELS` inside `config.py` and run smoothly on 8 GB GPUs or edge devices):
 
    | Model Name | Pull Command | Approx. Size / VRAM | Notes & Recommended Use |
    | :--- | :--- | :--- | :--- |
-   | `gemma3:4b` (Default) | `ollama pull gemma3:4b` | ~3.3 GB / 6–8 GB VRAM | Project `DEFAULT_MODEL`; well-balanced speed and multimodal accuracy for 8 GB GPUs |
-   | `qwen2.5vl:3b` | `ollama pull qwen2.5vl:3b` | ~3.2 GB / 6–8 GB VRAM | Strong scene description and facility recognition on 8 GB VRAM |
-   | `qwen2.5vl:7b` | `ollama pull qwen2.5vl:7b` | ~6.0 GB / 8–12 GB VRAM | Richer semantic reasoning; on 8 GB VRAM pair with TG-FVTC + Q8 KV cache |
-   | `qwen3-vl:2b` | `ollama pull qwen3-vl:2b` | ~1.9 GB / 4–6 GB VRAM | Fast, lightweight next-gen VLM |
-   | `qwen3-vl:4b` | `ollama pull qwen3-vl:4b` | ~3.3 GB / 6–8 GB VRAM | Next-gen compact VLM with strong overall accuracy |
-   | `gemma4:e2b` | `ollama pull gemma4:e2b` | ~2.5 GB / 4–6 GB VRAM | Compact edge deployment for low-VRAM devices |
-   | `minicpm-v4.6:1b` | `ollama pull minicpm-v4.6:1b` | ~1.5 GB / 4 GB VRAM | Ultra-lightweight edge multimodal inference |
+   | `qwen3.5:4b` | `ollama pull qwen3.5:4b` | ~3.3 GB / 6–8 GB VRAM | Primary 4B multimodal model with balanced scene understanding and reasoning for 8 GB GPUs |
+   | `minicpm-v4.6:1b` | `ollama pull minicpm-v4.6:1b` | ~1.5 GB / 4 GB VRAM | Ultra-lightweight 1B edge vision model for low-VRAM and fast inference |
+
+   > Other multimodal models pre-configured in `config.py` (such as `gemma3:4b`, `qwen2.5vl:3b`, `qwen2.5vl:7b`, `qwen3-vl:2b`, `qwen3-vl:4b`, and `gemma4:e2b`) are also supported on demand.
+
+   ```bash
+   # Pull example models (choose one or both)
+   ollama pull qwen3.5:4b
+   ollama pull minicpm-v4.6:1b
+   ```
 
 3. **Verify Model Availability & GPU Acceleration:**
    ```bash
@@ -152,7 +155,9 @@ Configure the following environment variables according to your hardware setup:
    curl http://localhost:11434/api/tags
 
    # 3. Smoke-test inference (run `ollama ps` in another terminal to verify PROCESSOR shows 100% GPU)
-   ollama run gemma3:4b "Hello, briefly introduce yourself."
+   ollama run qwen3.5:4b "Hello, briefly introduce yourself."
+   # Or test MiniCPM-V 4.6 1B:
+   # ollama run minicpm-v4.6:1b "Hello, briefly introduce yourself."
    ollama ps
    ```
 
@@ -182,11 +187,11 @@ Configure the following environment variables according to your hardware setup:
      ```python
      OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://192.168.1.100:11434")
      AVAILABLE_MODELS = [
-         "gemma3:4b",
-         "qwen2.5vl:3b",
-         # Add any custom pulled or imported model names here
+         "qwen3.5:4b",
+         "minicpm-v4.6:1b",
+         # Add any additional pulled or imported model names here
      ]
-     DEFAULT_MODEL = "gemma3:4b"
+     DEFAULT_MODEL = "qwen3.5:4b"
      LLM_TIMEOUT = 120  # Increase to 180–300 on lower-spec hardware or cold starts
      ```
      > Note: `MODEL_PRIORITY = AVAILABLE_MODELS`. When the UI model dropdown is left blank, the system automatically picks the first available model in `AVAILABLE_MODELS` order.
@@ -230,36 +235,56 @@ If you prefer running standalone GGUF multimodal models directly with **`llama.c
 - **Method A (Recommended — Auto-Pull via `llama-server -hf`):**
   Modern `llama.cpp` supports `-hf` to automatically download both the GGUF model and its paired `mmproj` file from Hugging Face (see Step 3).
 - **Method B (Manual Download to Local Directory):**
-  For example, download Gemma 3 4B GGUF and `mmproj-model-f16.gguf` into `./models`:
+  Use `huggingface-cli` to download **Qwen3.5 4B** or **MiniCPM-V 4.6 1B** together with its matching vision projector (`mmproj`):
   ```bash
   pip install -U huggingface_hub
-  huggingface-cli download ggml-org/gemma-3-4b-it-GGUF \
-    gemma-3-4b-it-Q4_K_M.gguf mmproj-model-f16.gguf \
-    --local-dir ./models
+
+  # Example 1: Download Qwen3.5 4B (Q4_K_M + mmproj)
+  huggingface-cli download unsloth/Qwen3.5-4B-GGUF \
+    Qwen3.5-4B-Q4_K_M.gguf mmproj-F16.gguf \
+    --local-dir ./models/qwen3.5-4b
+
+  # Example 2: Download MiniCPM-V 4.6 1B (Q4_K_M + mmproj)
+  huggingface-cli download openbmb/MiniCPM-V-4.6-gguf \
+    MiniCPM-V-4.6-Q4_K_M.gguf mmproj-MiniCPM-V-4.6-F16.gguf \
+    --local-dir ./models/minicpm-v4.6-1b
   ```
 
 #### Step 3: Launch `llama-server` Multimodal Inference Server
 
 - **Launch from Local Files (Linux / macOS):**
   ```bash
+  # Launch Qwen3.5 4B
   llama-server \
-    -m ./models/gemma-3-4b-it-Q4_K_M.gguf \
-    --mmproj ./models/mmproj-model-f16.gguf \
+    -m ./models/qwen3.5-4b/Qwen3.5-4B-Q4_K_M.gguf \
+    --mmproj ./models/qwen3.5-4b/mmproj-F16.gguf \
     --host 0.0.0.0 \
     --port 8080 \
     -ngl 99 \
     -c 8192 \
     -ctk q8_0 -ctv q8_0
+
+  # Or launch MiniCPM-V 4.6 1B:
+  # llama-server \
+  #   -m ./models/minicpm-v4.6-1b/MiniCPM-V-4.6-Q4_K_M.gguf \
+  #   --mmproj ./models/minicpm-v4.6-1b/mmproj-MiniCPM-V-4.6-F16.gguf \
+  #   --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
   ```
 - **Windows PowerShell One-Liner:**
   ```powershell
-  .\llama-server.exe -m .\models\gemma-3-4b-it-Q4_K_M.gguf --mmproj .\models\mmproj-model-f16.gguf --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
+  # Launch Qwen3.5 4B
+  .\llama-server.exe -m .\models\qwen3.5-4b\Qwen3.5-4B-Q4_K_M.gguf --mmproj .\models\qwen3.5-4b\mmproj-F16.gguf --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
+
+  # Or launch MiniCPM-V 4.6 1B:
+  # .\llama-server.exe -m .\models\minicpm-v4.6-1b\MiniCPM-V-4.6-Q4_K_M.gguf --mmproj .\models\minicpm-v4.6-1b\mmproj-MiniCPM-V-4.6-F16.gguf --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
   ```
 - **One-Command Hugging Face Pull & Serve:**
   ```bash
-  llama-server -hf ggml-org/gemma-3-4b-it-GGUF:Q4_K_M --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
-  # Or Qwen2.5-VL 3B:
-  # llama-server -hf ggml-org/Qwen2.5-VL-3B-Instruct-GGUF:Q4_K_M --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
+  # Qwen3.5 4B:
+  llama-server -hf unsloth/Qwen3.5-4B-GGUF:Q4_K_M --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
+
+  # Or MiniCPM-V 4.6 1B:
+  # llama-server -hf openbmb/MiniCPM-V-4.6-gguf:Q4_K_M --host 0.0.0.0 --port 8080 -ngl 99 -c 8192 -ctk q8_0 -ctv q8_0
   ```
 
 **Key Launch Flags:**
@@ -289,12 +314,15 @@ If you quantized or downloaded a custom `.gguf` model with `llama.cpp` (or from 
 
 1. **Pull a Hugging Face GGUF directly via Ollama:**
    ```bash
-   ollama pull hf.co/<AUTHOR>/<GGUF_REPO>:Q4_K_M
+   ollama pull hf.co/unsloth/Qwen3.5-4B-GGUF:Q4_K_M
+   # Or MiniCPM-V 4.6 1B:
+   # ollama pull hf.co/openbmb/MiniCPM-V-4.6-gguf:Q4_K_M
    ```
 2. **Or register a local GGUF via a `Modelfile`:**
    Create a `Modelfile` in the model directory:
    ```dockerfile
-   FROM ./your-vlm-Q4_K_M.gguf
+   FROM ./Qwen3.5-4B-Q4_K_M.gguf
+   # For MiniCPM-V 4.6 1B, use: FROM ./MiniCPM-V-4.6-Q4_K_M.gguf
    PARAMETER temperature 0.1
    ```
    Register the model:
@@ -317,7 +345,7 @@ To connect this project directly to the standalone `llama-server` (`http://local
    # LLM backend selector: "ollama" (default) or "llama_cpp" (direct llama-server OpenAI API)
    LLM_BACKEND = os.environ.get("LLM_BACKEND", "ollama")
    LLAMA_CPP_BASE_URL = os.environ.get("LLAMA_CPP_BASE_URL", "http://localhost:8080/v1")
-   LLAMA_CPP_MODEL = os.environ.get("LLAMA_CPP_MODEL", "gemma-3-4b-it")
+   LLAMA_CPP_MODEL = os.environ.get("LLAMA_CPP_MODEL", "Qwen3.5-4B")  # or "MiniCPM-V-4.6"
    ```
 3. **Add `llama-server` routing in `modules/llm_reasoner.py`:**
    - Import `requests` along with `LLM_BACKEND, LLAMA_CPP_BASE_URL, LLAMA_CPP_MODEL` from `config`.
@@ -406,7 +434,7 @@ To connect this project directly to the standalone `llama-server` (`http://local
 
 1. **Out-of-Memory (OOM) or Slow Inference on 8 GB VRAM:**
    - Enable Q8 KV cache quantization (`OLLAMA_KV_CACHE_TYPE=q8_0` + `OLLAMA_FLASH_ATTENTION=1` for Ollama; `-ctk q8_0 -ctv q8_0` for `llama-server`).
-   - Select **Fast** or **Balanced** precision in **🗺 Scene Analysis** (which enables FA-TG-FVTC Montage single-image fusion), and prefer compact models such as `gemma3:4b`, `qwen2.5vl:3b`, `qwen3-vl:2b`, or `minicpm-v4.6:1b`.
+   - Select **Fast** or **Balanced** precision in **🗺 Scene Analysis** (which enables FA-TG-FVTC Montage single-image fusion), and prefer compact models such as `qwen3.5:4b` or `minicpm-v4.6:1b`.
 2. **LLM Request Timeout:**
    - Increase `LLM_TIMEOUT` in `config.py` (default `120` seconds; try `180` or `300` for cold model loads or remote inference).
 3. **`llama-server` Ignores Images or Returns Multimodal Errors:**
